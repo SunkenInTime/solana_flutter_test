@@ -194,55 +194,59 @@ class _WalletHomePageState extends State<WalletHomePage> {
           ),
 
           // Action Buttons
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              TextButton.icon(
-                style: ButtonStyle(
-                  alignment: Alignment.center,
-                  padding: WidgetStateProperty.all(const EdgeInsets.all(6)),
-                  backgroundColor: WidgetStateProperty.all(
-                    const Color(0xFF9945FF),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 7,
+              children: [
+                Flexible(
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      // TODO: Implement airdrop functionality
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Airdrop coming soon!')),
+                      );
+                    },
+                    icon: const Icon(Icons.downloading),
+                    label: const Text('Airdrop'),
                   ),
-                  shape: WidgetStateProperty.all(
-                    RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8.0),
+                ),
+
+                Flexible(
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      final result = await showSendSolDialog(context);
+                      if (result != null) {
+                        await _sendSol(result);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Transaction sent!')),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.send),
+                    label: const Text('Send'),
+                  ),
+                ),
+
+                Flexible(
+                  child: ElevatedButton.icon(
+                    onPressed: _copyAddress,
+                    icon: const Icon(Icons.qr_code),
+                    label: const Text('Receive'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.secondary,
+                      ),
+                      foregroundColor: Theme.of(context).colorScheme.secondary,
                     ),
                   ),
-                  overlayColor: WidgetStateProperty.resolveWith<Color?>((
-                    Set<WidgetState> states,
-                  ) {
-                    if (states.contains(WidgetState.pressed)) {
-                      return Colors.white.withAlpha(51);
-                    }
-                    return null;
-                  }),
                 ),
-                onPressed: () async {
-                  final result = await showSendSolDialog(context);
-                  if (result != null) {
-                    await _sendSol(result);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Transaction sent!')),
-                      );
-                    }
-                  }
-                },
-
-                icon: const Icon(Icons.send, color: Colors.white),
-                label: const Text(
-                  'Send',
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-              const SizedBox(width: 16),
-              TextButton.icon(
-                onPressed: _copyAddress,
-                icon: const Icon(Icons.qr_code, color: Colors.white),
-                label: const Text('Receive'),
-              ),
-            ],
+              ],
+            ),
           ),
 
           const SizedBox(height: 24),
