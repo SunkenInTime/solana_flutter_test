@@ -42,12 +42,12 @@ Future<SendSolInput?> showSendSolDialog(BuildContext context) async {
                   hintText: 'Base58 public key',
                 ),
                 autofillHints: const [AutofillHints.username],
-                // validator: (v) {
-                //   final value = v?.trim() ?? '';
-                //   if (value.isEmpty) return 'Address is required';
-                //   if (!validateAddress(value)) return 'Invalid Solana address';
-                //   return null;
-                // },
+                validator: (v) {
+                  final value = v?.trim() ?? '';
+                  if (value.isEmpty) return 'Address is required';
+                  if (!validateAddress(value)) return 'Invalid Solana address';
+                  return null;
+                },
               ),
               const SizedBox(height: 12),
               TextFormField(
