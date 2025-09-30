@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
@@ -44,26 +45,47 @@ class _WalletHomePageState extends State<WalletHomePage> {
   final String _walletAddress = '9Bpqyf4DrNuk4pkmYAeWEMLURN2cEDc1DpvCBXGZ8dS1';
 
   late final SolanaClient _client;
+  late final StreamSubscription<Account> _accountSubscription;
   String _balance = '0';
   List<TransferInfo> _transactions = [];
   bool _isLoading = false;
-
+  late final Stream<Account> _accountStream;
   @override
   void initState() {
     super.initState();
+
     _client = SolanaClient(
-      rpcUrl: Uri.parse('https://api.devnet.solana.com'),
-      websocketUrl: Uri.parse('wss://api.devnet.solana.com/'),
+      rpcUrl: Uri.parse('http://127.0.0.1:8899'),
+      websocketUrl: Uri.parse('ws://127.0.0.1:8900'),
     );
+
+    _accountStream =
+        _client
+            .createSubscriptionClient()
+            .accountSubscribe(_walletAddress)
+            .asBroadcastStream();
+
+    _accountSubscription = _accountStream.listen((account) {
+      final newBalance = (account.lamports / lamportsPerSol).toStringAsFixed(3);
+      if (!mounted) return;
+      setState(() => _balance = newBalance);
+    }, onError: (error) => log('Account stream error: $error'));
     _loadData();
   }
 
-  void _loadData() async {
+  @override
+  void dispose() {
+    _accountSubscription.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
       final balance = await _getBalance();
       final transactions = await _getTransactions();
       setState(() {
+        log(balance.toString());
         _balance = balance;
         _transactions = transactions;
         _isLoading = false;
@@ -89,10 +111,17 @@ class _WalletHomePageState extends State<WalletHomePage> {
 
   Future<List<TransferInfo>> _getTransactions() async {
     try {
-      final hits = await _client.rpcClient.getTransactionsList(
+      // Normally you would fetch signatures first, then fetch each transaction:
+      // but the Solana Dart SDK provides a convenient method to get recent transactions directly.
+      final transactions = await _client.rpcClient.getTransactionsList(
         Ed25519HDPublicKey.fromBase58(_walletAddress),
+        limit: 10,
+        commitment: Commitment.confirmed,
       );
-      return hits.map((tx) => TransferInfo.fromJson(tx.toJson())).toList();
+
+      return transactions
+          .map((tx) => TransferInfo.fromJson(tx.toJson()))
+          .toList();
     } catch (e) {
       if (e.toString().contains('429')) return [];
       rethrow;
@@ -125,9 +154,24 @@ class _WalletHomePageState extends State<WalletHomePage> {
       );
 
       log('Transaction signature: $signature');
-      _loadData(); // Refresh data
+      await _loadData(); // Refresh data
     } catch (e) {
       log('Send error: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> _airdrop() async {
+    try {
+      final signature = await _client.rpcClient.requestAirdrop(
+        _walletAddress,
+        5 * lamportsPerSol,
+        commitment: Commitment.confirmed,
+      );
+      log('Airdrop signature: $signature');
+      // await _loadData(); // Refresh data
+    } catch (e) {
+      log('Airdrop error: $e');
       rethrow;
     }
   }
@@ -203,10 +247,16 @@ class _WalletHomePageState extends State<WalletHomePage> {
                 Flexible(
                   child: ElevatedButton.icon(
                     onPressed: () async {
-                      // TODO: Implement airdrop functionality
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Airdrop coming soon!')),
+                      final messenger = ScaffoldMessenger.of(context);
+                      await _airdrop();
+
+                      if (!mounted) return;
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('Airdrop successful!')),
                       );
+                      await Future.delayed(const Duration(seconds: 2));
+
+                      await _loadData();
                     },
                     icon: const Icon(Icons.downloading),
                     label: const Text('Airdrop'),
@@ -216,14 +266,15 @@ class _WalletHomePageState extends State<WalletHomePage> {
                 Flexible(
                   child: ElevatedButton.icon(
                     onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+
                       final result = await showSendSolDialog(context);
                       if (result != null) {
                         await _sendSol(result);
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Transaction sent!')),
-                          );
-                        }
+                        if (!mounted) return;
+                        messenger.showSnackBar(
+                          const SnackBar(content: Text('Transaction sent!')),
+                        );
                       }
                     },
                     icon: const Icon(Icons.send),
